@@ -1,0 +1,18 @@
+#!/usr/bin/env bash
+# Status line for Claude Code: context use plus a warning near the limit.
+# No hook fires at a set percentage of context, so the warning lives here.
+# Add to ~/.claude/settings.json:
+#   "statusLine": { "type": "command", "command": "/path/to/ledger-statusline" }
+set -u
+input=$(cat)
+command -v jq >/dev/null 2>&1 || { echo "ledger: install jq"; exit 0; }
+
+pct=$(printf '%s' "$input" | jq -r '.context_window.used_percentage // 0' 2>/dev/null | cut -d. -f1)
+pct=${pct:-0}
+warn="${LEDGER_WARN_PCT:-90}"
+
+line="ctx ${pct}%"
+if [ "$pct" -ge "$warn" ] 2>/dev/null; then
+  line="$line  ! near the limit: run /ledger:handoff, then /clear"
+fi
+printf '%s\n' "$line"

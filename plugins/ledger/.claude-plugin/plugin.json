@@ -1,0 +1,24 @@
+{
+  "name": "ledger",
+  "displayName": "Ledger",
+  "version": "0.1.0",
+  "description": "Checkpoints every Stop, SubagentStop and PreCompact to a ledger file, writes HANDOFF.md and loads it at the start of the next session.",
+  "author": {
+    "name": "Ebraheem Gillani",
+    "url": "https://github.com/Ebraheem-03"
+  },
+  "homepage": "https://github.com/Ebraheem-03/ebraheem-claude-kits/tree/main/plugins/ledger",
+  "repository": "https://github.com/Ebraheem-03/ebraheem-claude-kits",
+  "license": "MIT",
+  "keywords": [
+    "hooks",
+    "handoff",
+    "context",
+    "compaction",
+    "session"
+  ],
+  "network": {
+    "hosts": []
+  },
+  "icon": "./.claude-plugin/icon.png"
+}

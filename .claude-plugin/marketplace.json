@@ -1,0 +1,18 @@
+{
+  "name": "ebraheem-claude-kits",
+  "owner": {
+    "name": "Ebraheem Gillani",
+    "url": "https://github.com/Ebraheem-03"
+  },
+  "metadata": {
+    "description": "Claude Code plugins for long-running agent work: checkpoints, guardrails, crews and release gates."
+  },
+  "plugins": [
+    {
+      "name": "ledger",
+      "source": "./plugins/ledger",
+      "description": "Checkpoints every session to a ledger file and hands the next session a HANDOFF.md, so work survives compaction, crashes and fresh chats.",
+      "category": "productivity"
+    }
+  ]
+}

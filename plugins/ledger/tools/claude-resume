@@ -1,0 +1,42 @@
+#!/usr/bin/env bash
+# Start a fresh Claude Code session (or a named agent) from the last ledger entry.
+#   claude-resume                  resume the main thread
+#   claude-resume --agent NAME     resume from NAME's last checkpoint, running as that agent
+#   claude-resume --print          show the prompt instead of starting Claude
+#   claude-resume --dir PATH       project directory (default: current directory)
+set -u
+agent="" print=0 project=$PWD
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --agent) agent="${2:?--agent needs a name}"; shift 2 ;;
+    --print) print=1; shift ;;
+    --dir) project="${2:?--dir needs a path}"; shift 2 ;;
+    -h|--help) sed -n '2,6p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    *) echo "claude-resume: unknown option $1" >&2; exit 2 ;;
+  esac
+done
+
+command -v jq >/dev/null 2>&1 || { echo "claude-resume: jq is required" >&2; exit 1; }
+log="${LEDGER_DIR:-$project/.claude/ledger}/ledger.jsonl"
+[ -s "$log" ] || { echo "claude-resume: no ledger at $log" >&2; exit 1; }
+
+entry=$(jq -c --arg a "$agent" 'select($a == "" or .agent_type == $a)' "$log" | tail -n 1)
+[ -n "$entry" ] || { echo "claude-resume: no checkpoint for agent '$agent'" >&2; exit 1; }
+
+prompt=$(printf '%s' "$entry" | jq -r '
+  "Continue the work recorded in .claude/ledger/HANDOFF.md. " +
+  "The last checkpoint (\(.event), \(.ts)" +
+  (if .branch != "" then ", branch \(.branch) @ \(.head)" else "" end) +
+  ") ended with: \(if .summary == "" then "(no message)" else .summary end) " +
+  "First state the next step in one line, then do it."')
+
+if [ "$print" -eq 1 ]; then
+  printf '%s\n' "$prompt"
+  exit 0
+fi
+
+cd "$project" || exit 1
+if [ -n "$agent" ]; then
+  exec claude --agent "$agent" "$prompt"
+fi
+exec claude "$prompt"

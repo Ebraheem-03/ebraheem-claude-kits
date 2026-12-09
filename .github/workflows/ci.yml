@@ -1,0 +1,62 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  validate-and-test:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Install Claude Code and tools
+        run: |
+          npm install -g @anthropic-ai/claude-code
+          if [ "$RUNNER_OS" = "Linux" ]; then sudo apt-get install -y jq shellcheck; else brew install jq shellcheck; fi
+          claude --version
+
+      - name: Validate marketplace and plugins
+        run: |
+          claude plugin validate --strict .
+          for p in plugins/*/; do claude plugin validate --strict "$p"; done
+
+      - name: Lint shell scripts
+        run: shellcheck plugins/*/scripts/*.sh plugins/*/tools/* plugins/*/tests/*.sh
+
+      - name: Install into a clean home directory
+        run: |
+          export HOME="$(mktemp -d)"
+          claude plugin marketplace add ./
+          for p in plugins/*/; do
+            name=$(basename "$p")
+            claude plugin install "$name@ebraheem-claude-kits"
+          done
+          claude plugin list
+
+      - name: Run hook tests
+        run: |
+          export HOME="$(mktemp -d)"
+          for t in plugins/*/tests/run.sh; do bash "$t"; done
+
+  secret-scan:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
