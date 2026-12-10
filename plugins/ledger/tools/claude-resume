@@ -20,12 +20,18 @@ command -v jq >/dev/null 2>&1 || { echo "claude-resume: jq is required" >&2; exi
 log="${LEDGER_DIR:-$project/.claude/ledger}/ledger.jsonl"
 [ -s "$log" ] || { echo "claude-resume: no ledger at $log" >&2; exit 1; }
 
-entry=$(jq -c --arg a "$agent" 'select($a == "" or .agent_type == $a)' "$log" | tail -n 1)
+# Without --agent, resume the main thread, not whichever subagent finished last.
+# Prefer the newest entry with a message: a PreCompact checkpoint has none.
+entry=$(jq -c --arg a "$agent" 'select(.agent_type == $a)' "$log" \
+  | jq -sc '(map(select(.summary != "")) | last) // last // empty')
+if [ -z "$entry" ] && [ -z "$agent" ]; then
+  entry=$(tail -n 1 "$log")
+fi
 [ -n "$entry" ] || { echo "claude-resume: no checkpoint for agent '$agent'" >&2; exit 1; }
 
 prompt=$(printf '%s' "$entry" | jq -r '
   "Continue the work recorded in .claude/ledger/HANDOFF.md. " +
-  "The last checkpoint (\(.event), \(.ts)" +
+  "The last checkpoint with a message (\(.event), \(.ts)" +
   (if .branch != "" then ", branch \(.branch) @ \(.head)" else "" end) +
   ") ended with: \(if .summary == "" then "(no message)" else .summary end) " +
   "First state the next step in one line, then do it."')

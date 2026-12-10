@@ -12,6 +12,10 @@ notes="None yet. Run /ledger:handoff to write the next step, files and open deci
 [ -s "$dir/notes.md" ] && notes=$(cat "$dir/notes.md")
 
 last=$(tail -n 1 "$log")
+# PreCompact and some SubagentStop entries carry no message. Fall back to the
+# newest main-thread entry that has one, so the next step isn't lost right
+# before compaction, which is when the handoff matters most.
+said=$(jq -c 'select(.summary != "")' "$log" | jq -sc '(map(select(.agent_type == "")) | last) // last // empty')
 {
   echo "# Handoff"
   echo
@@ -27,7 +31,14 @@ last=$(tail -n 1 "$log")
     "- When: \(.ts) (\(.event)\(if .trigger != "" then ", " + .trigger else "" end))",
     (if .agent_type != "" then "- Agent: \(.agent_type)" else empty end),
     (if .branch != "" then "- Git: \(.branch) @ \(.head), \(.dirty) uncommitted file(s)" else empty end),
-    "- Last message: \(if .summary == "" then "(none)" else .summary end)"'
+    (if .summary != "" then "- Last message: \(.summary)" else empty end)'
+  if ! printf '%s' "$last" | jq -e '.summary != ""' >/dev/null; then
+    if [ -n "$said" ]; then
+      printf '%s' "$said" | jq -r '"- Last message: none in this checkpoint. Latest before it (\(.event)\(if .agent_type != "" then ", " + .agent_type else "" end), \(.ts)): \(.summary)"'
+    else
+      echo "- Last message: (none)"
+    fi
+  fi
   echo
   echo "## Recent checkpoints"
   echo

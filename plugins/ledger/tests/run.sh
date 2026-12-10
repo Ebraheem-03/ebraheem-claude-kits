@@ -97,4 +97,29 @@ p=$("$root/tools/claude-resume" --print --dir "$proj" --agent nobody 2>&1); rc=$
 [ $rc -ne 0 ] || fail "resume unknown agent should fail"
 ok "claude-resume picks the last entry and refuses unknown agents"
 
+# 13. A message-less PreCompact doesn't hide the last real message
+hook Stop '{"last_assistant_message":"Added POST /todos. Next: PATCH /todos/:id."}' | "$root/scripts/checkpoint.sh" || fail "rc"
+hook PreCompact '{"trigger":"auto"}' | "$root/scripts/checkpoint.sh" >/dev/null || fail "rc"
+grep -q "none in this checkpoint. Latest before it (Stop" "$led/HANDOFF.md" || fail "HANDOFF fallback missing"
+grep -q "Next: PATCH /todos/:id." "$led/HANDOFF.md" || fail "HANDOFF lost the message"
+p=$("$root/tools/claude-resume" --print --dir "$proj") || fail "resume rc"
+echo "$p" | grep -q "Next: PATCH /todos/:id." || fail "resume after PreCompact: $p"
+ok "after PreCompact, HANDOFF.md and claude-resume keep the last real message"
+
+# 14. Main-thread resume skips subagents; --agent picks that agent
+hook SubagentStop '{"agent_type":"reviewer","last_assistant_message":"Missing an empty-title test."}' | "$root/scripts/checkpoint.sh" || fail "rc"
+p=$("$root/tools/claude-resume" --print --dir "$proj") || fail "resume rc"
+echo "$p" | grep -q "Next: PATCH" || fail "main resume took a subagent entry: $p"
+p=$("$root/tools/claude-resume" --print --dir "$proj" --agent reviewer) || fail "resume rc"
+echo "$p" | grep -q "empty-title test" || fail "agent resume: $p"
+ok "claude-resume keeps main thread and agents apart"
+
+# 15. A ledger with only message-less entries still renders and resumes
+solo=$(mktemp -d)
+jq -nc --arg cwd "$solo" '{cwd:$cwd,hook_event_name:"PreCompact",trigger:"manual"}' | "$root/scripts/checkpoint.sh" >/dev/null || fail "rc"
+grep -q -- "- Last message: (none)" "$solo/.claude/ledger/HANDOFF.md" || fail "empty fallback"
+"$root/tools/claude-resume" --print --dir "$solo" >/dev/null || fail "resume with no messages"
+rm -rf "$solo"
+ok "a ledger with no messages yet still renders and resumes"
+
 echo "$pass tests passed"

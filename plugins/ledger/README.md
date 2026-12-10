@@ -29,7 +29,7 @@ Two scripts live in `tools/` inside the installed plugin. Run `claude plugin lis
   { "statusLine": { "type": "command", "command": "/path/to/ledger/tools/ledger-statusline" } }
   ```
 
-- **`claude-resume`** starts a new session from the last checkpoint. `claude-resume --agent reviewer` restarts a named agent from its own last entry. `--print` shows the prompt without starting Claude.
+- **`claude-resume`** starts a new session from the main thread's last checkpoint that has a message. A `PreCompact` checkpoint has none, so it reaches back past it. `claude-resume --agent reviewer` restarts a named agent from its own last entry. `--print` shows the prompt without starting Claude.
 
 ## Settings
 
@@ -52,4 +52,4 @@ Two scripts live in `tools/` inside the installed plugin. Run `claude plugin lis
 
 ## Tests
 
-`bash tests/run.sh` covers 12 cases, including bad input, re-entry, log rotation, the status line threshold and the resume prompt. CI runs them on every push.
+`bash tests/run.sh` covers 15 cases, including bad input, re-entry, log rotation, the status line threshold, the resume prompt, and a compaction checkpoint that has no message of its own. CI runs them on every push.
