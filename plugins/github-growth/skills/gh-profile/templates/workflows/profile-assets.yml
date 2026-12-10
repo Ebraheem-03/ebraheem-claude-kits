@@ -1,0 +1,56 @@
+name: Profile assets
+
+# Redraws every chart and card in assets/ from live GitHub data, then checks
+# the README before committing. Runs daily, on demand, and when the inputs change.
+on:
+  schedule:
+    - cron: "17 3 * * *"
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - "assets/skills.json"
+      - "assets/projects.json"
+      - "assets/banner.txt"
+      - "scripts/**"
+      - ".github/workflows/profile-assets.yml"
+
+permissions:
+  contents: write
+
+jobs:
+  assets:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      # METRICS_TOKEN (a classic PAT with read:user) unlocks the contribution
+      # calendar and streaks. Without it everything else still works.
+      - name: Fetch GitHub data
+        env:
+          GITHUB_TOKEN: ${{ secrets.METRICS_TOKEN || secrets.GITHUB_TOKEN }}
+        run: python scripts/ghdata.py "${{ github.repository_owner }}" -o assets/ghdata.json
+
+      - name: Draw
+        run: |
+          python scripts/radar.py --skills assets/skills.json -o assets/radar
+          python scripts/radar.py --langs assets/ghdata.json -o assets/radar-langs --limit 7
+          python scripts/cards.py --data assets/ghdata.json --projects assets/projects.json --out assets
+          python scripts/typebanner.py -o assets/typing --file assets/banner.txt
+          python scripts/isocal.py --data assets/ghdata.json -o assets/isocal || echo "isocal skipped (no METRICS_TOKEN)"
+
+      # Refuses to commit a card with an error message in it, a missing file,
+      # or a leftover template placeholder.
+      - name: Check README
+        run: python scripts/check_readme.py README.md
+
+      - name: Commit if changed
+        run: |
+          git config user.name  "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add assets/*.svg assets/ghdata.json
+          git diff --staged --quiet || git commit -m "chore: refresh profile assets"
+          git push

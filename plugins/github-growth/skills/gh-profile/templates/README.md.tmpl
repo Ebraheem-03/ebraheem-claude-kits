@@ -1,0 +1,107 @@
+<div align="center">
+
+<!-- HERO: dot-matrix portrait (scripts/dotify.py) - two files, one per theme -->
+<picture>
+  <source media="(prefers-color-scheme: dark)"  srcset="assets/portrait-dark.svg">
+  <source media="(prefers-color-scheme: light)" srcset="assets/portrait-light.svg">
+  <img src="assets/portrait-dark.svg" width="280" alt="{{NAME}}, drawn as a dot matrix">
+</picture>
+
+<!-- Typing banner (scripts/typebanner.py, lines in assets/banner.txt). Self-hosted: no blank gap while an external service wakes up -->
+<picture>
+  <source media="(prefers-color-scheme: dark)"  srcset="assets/typing-dark.svg">
+  <source media="(prefers-color-scheme: light)" srcset="assets/typing-light.svg">
+  <img src="assets/typing-dark.svg" width="600" alt="{{NAME}} - {{TAGLINE}}">
+</picture>
+
+<!-- SOCIALS: one badge style, one row. Delete any you do not use. -->
+{{BADGES}}
+
+<img src="https://komarev.com/ghpvc/?username={{USERNAME}}&style=flat&color={{ACCENT_HEX}}&label=profile+views" alt="profile views">
+
+</div>
+
+---
+
+## `~/` whoami
+
+```console
+$ cat about.txt
+```
+
+{{WHOAMI}}
+
+<div align="center">
+
+## `~/` toolbox
+
+<img src="https://skillicons.dev/icons?i={{SKILLICONS}}&perline=10" alt="tech stack">
+
+---
+
+## `~/` skill radar
+
+<table>
+<tr>
+<td width="50%" align="center">
+<picture>
+  <source media="(prefers-color-scheme: dark)"  srcset="assets/radar-dark.svg">
+  <source media="(prefers-color-scheme: light)" srcset="assets/radar-light.svg">
+  <img src="assets/radar-dark.svg" width="100%" alt="self-rated skill radar">
+</picture>
+</td>
+<td width="50%" align="center">
+<picture>
+  <source media="(prefers-color-scheme: dark)"  srcset="assets/radar-langs-dark.svg">
+  <source media="(prefers-color-scheme: light)" srcset="assets/radar-langs-light.svg">
+  <img src="assets/radar-langs-dark.svg" width="100%" alt="language mix across my repositories">
+</picture>
+</td>
+</tr>
+</table>
+
+---
+
+## `~/` contribution calendar
+
+<!-- scripts/isocal.py - needs the METRICS_TOKEN secret. Delete this block if you skip the token. -->
+<picture>
+  <source media="(prefers-color-scheme: dark)"  srcset="assets/isocal-dark.svg">
+  <source media="(prefers-color-scheme: light)" srcset="assets/isocal-light.svg">
+  <img src="assets/isocal-dark.svg" width="100%" alt="3D contribution calendar">
+</picture>
+
+<!-- the snake eating the contribution graph - .github/workflows/snake.yml writes it to the output branch -->
+<picture>
+  <source media="(prefers-color-scheme: dark)"  srcset="https://raw.githubusercontent.com/{{USERNAME}}/{{USERNAME}}/output/snake-dark.svg">
+  <source media="(prefers-color-scheme: light)" srcset="https://raw.githubusercontent.com/{{USERNAME}}/{{USERNAME}}/output/snake.svg">
+  <img src="https://raw.githubusercontent.com/{{USERNAME}}/{{USERNAME}}/output/snake.svg" width="100%" alt="snake eating my contribution graph">
+</picture>
+
+---
+
+## `~/` the numbers
+
+<picture>
+  <source media="(prefers-color-scheme: dark)"  srcset="assets/card-stats-dark.svg">
+  <source media="(prefers-color-scheme: light)" srcset="assets/card-stats-light.svg">
+  <img src="assets/card-stats-dark.svg" width="480" alt="GitHub statistics">
+</picture>
+<br>
+<picture>
+  <source media="(prefers-color-scheme: dark)"  srcset="assets/card-langs-dark.svg">
+  <source media="(prefers-color-scheme: light)" srcset="assets/card-langs-light.svg">
+  <img src="assets/card-langs-dark.svg" width="480" alt="most used languages">
+</picture>
+
+---
+
+## `~/` selected work
+
+{{PROJECT_TABLE}}
+
+<br>
+
+<sub>`{{FOOTER_BINARY}}`</sub>
+
+</div>

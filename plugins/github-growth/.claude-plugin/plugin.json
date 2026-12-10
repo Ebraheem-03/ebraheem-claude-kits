@@ -1,0 +1,18 @@
+{
+  "name": "github-growth",
+  "displayName": "GitHub Growth",
+  "version": "0.3.0",
+  "description": "Builds a self-updating GitHub profile README (dot-matrix portrait, typing banner, skill and language radars, 3D contribution calendar, stat and project cards, dark and light), scores a profile out of 100, and polishes single repos. Nothing is pushed without your yes.",
+  "author": {
+    "name": "Ebraheem Gillani",
+    "url": "https://github.com/Ebraheem-03"
+  },
+  "homepage": "https://github.com/Ebraheem-03/ebraheem-claude-kits/tree/main/plugins/github-growth",
+  "repository": "https://github.com/Ebraheem-03/ebraheem-claude-kits",
+  "license": "MIT",
+  "keywords": ["github", "profile-readme", "portfolio", "audit", "svg"],
+  "network": {
+    "hosts": ["api.github.com"]
+  },
+  "icon": "./.claude-plugin/icon.png"
+}

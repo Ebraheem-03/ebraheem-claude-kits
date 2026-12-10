@@ -1,0 +1,12 @@
+{
+  "title": "Skill Radar",
+  "_comment": "Self-rated, 0-100. 5 to 8 axes reads best. Be honest: a radar with every axis at 95 reads as a joke.",
+  "axes": [
+    { "label": "Python",     "value": 80 },
+    { "label": "TypeScript", "value": 70 },
+    { "label": "React",      "value": 70 },
+    { "label": "Databases",  "value": 60 },
+    { "label": "ML",         "value": 55 },
+    { "label": "DSA",        "value": 65 }
+  ]
+}

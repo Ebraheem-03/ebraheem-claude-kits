@@ -5,7 +5,7 @@
     "url": "https://github.com/Ebraheem-03"
   },
   "metadata": {
-    "description": "Claude Code plugins for long-running agent work: checkpoints, guardrails, crews and release gates."
+    "description": "Claude Code plugins for long-running agent work: checkpoints, guardrails, crews, project setup and a GitHub presence toolkit."
   },
   "plugins": [
     {
@@ -31,6 +31,12 @@
       "source": "./plugins/foundry",
       "description": "Scaffolds a Claude Code setup for five project types (generic, RAG service, MCP server, PR agent, web app) and audits any repo's setup out of 100. Never overwrites existing files.",
       "category": "development"
+    },
+    {
+      "name": "github-growth",
+      "source": "./plugins/github-growth",
+      "description": "Builds a self-updating GitHub profile README with dark and light graphics, scores a profile out of 100, and polishes single repos. Nothing is pushed without your yes.",
+      "category": "productivity"
     }
   ]
 }

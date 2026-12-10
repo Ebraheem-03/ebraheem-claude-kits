@@ -1,0 +1,9 @@
+{
+  "_comment": "Up to four repos, in README order. Stars, forks and language come live from the API. A description here overrides the repo's own (set it on GitHub too).",
+  "projects": [
+    { "repo": "REPO_ONE" },
+    { "repo": "REPO_TWO" },
+    { "repo": "REPO_THREE" },
+    { "repo": "REPO_FOUR" }
+  ]
+}
