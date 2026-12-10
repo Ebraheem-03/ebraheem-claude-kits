@@ -54,6 +54,10 @@ Two scripts live in `tools/` inside the installed plugin. Run `claude plugin lis
 - Hooks never block Claude. If a write fails, the turn carries on and the reason goes to stderr.
 - The handoff is loaded as context, so treat it as notes from a colleague and check it against the code.
 
+## Live run
+
+On 10 Dec 2026 Ledger ran for real in GitHub Actions with a Claude subscription token, installed from this marketplace. A first `claude -p` session created a file. The Stop hook logged a checkpoint with the session's last message and wrote `HANDOFF.md`, and the ledger folder stayed out of `git status`. A second session, given no tools at all, named the file the first session had created. Its only source for that was the handoff that SessionStart loaded. `claude-resume --print` built its prompt from the same ledger. All 8 checks passed.
+
 ## Tests
 
 `bash tests/run.sh` covers 15 cases, including bad input, re-entry, log rotation, the status line threshold, the resume prompt, and a compaction checkpoint that has no message of its own. CI runs them on every push.

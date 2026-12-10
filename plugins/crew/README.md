@@ -61,6 +61,10 @@ Three hooks, all scoped to agents named `crew:*`. Other agents and your main ses
 - If you copy an agent into `.claude/agents/`, it is no longer named `crew:*` and the hooks stop applying to it.
 - If `jq` is missing, the hooks skip their checks and say so on stderr. macOS 15 and later include `jq`; on older Macs run `brew install jq`.
 
+## Live run
+
+On 10 Dec 2026 Crew ran for real in GitHub Actions with a Claude subscription token, installed from this marketplace. The task: add a `--max N` option to a small slug script, with tests, without stopping for plan approval. Eight agents handed off, and every handoff had a status line. The feature worked and the repo's tests passed. Reviewer and Security each found the same bug on their own: a very large N printed an empty slug and exited 0. Builder fixed it and added a test. The lead skipped Researcher (no outside library) and Scribe (no docs in that repo), and said so. The run script and its checks are in a private test repo.
+
 ## Tests
 
 `bash tests/run.sh` runs 191 checks: the frontmatter of all eight agents, allowed and denied calls for every role, handoff parsing (missing fields, bad status, bullets and bold, repeated blocks, the loop guard, the `SubagentHandback` path), the briefs, and bad input. CI runs them on Linux and on macOS's own bash 3.2.
