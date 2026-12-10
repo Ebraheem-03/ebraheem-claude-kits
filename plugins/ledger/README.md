@@ -7,6 +7,10 @@ claude plugin marketplace add Ebraheem-03/ebraheem-claude-kits
 claude plugin install ledger@ebraheem-claude-kits
 ```
 
+![Ledger demo: install, three checkpoints, compaction, and a fresh session picking up the next step](docs/demo.gif)
+
+The demo installs Ledger from this marketplace into an empty home folder and runs its real hook scripts on a sample project. The hook events are JSON files in the shape Claude Code sends. [MP4 version](docs/demo.mp4).
+
 ## What it does
 
 | When | What Ledger does |
