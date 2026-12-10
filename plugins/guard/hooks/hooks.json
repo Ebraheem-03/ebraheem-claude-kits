@@ -1,0 +1,20 @@
+{
+  "description": "Guard: check each Bash command and file access before it runs.",
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Bash|Read|Edit|MultiEdit|Write|NotebookEdit|Grep",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bash",
+            "timeout": 5,
+            "args": [
+              "${CLAUDE_PLUGIN_ROOT}/scripts/guard.sh"
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}

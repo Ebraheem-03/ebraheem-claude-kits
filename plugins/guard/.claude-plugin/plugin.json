@@ -1,0 +1,18 @@
+{
+  "name": "guard",
+  "displayName": "Guard",
+  "version": "0.1.0",
+  "description": "Blocks destructive shell commands and reads of secret files before Claude runs them: rm -rf on root or home, force pushes, reset --hard, curl piped to a shell, sudo, .env files, SSH keys and .pem files.",
+  "author": {
+    "name": "Ebraheem Gillani",
+    "url": "https://github.com/Ebraheem-03"
+  },
+  "homepage": "https://github.com/Ebraheem-03/ebraheem-claude-kits/tree/main/plugins/guard",
+  "repository": "https://github.com/Ebraheem-03/ebraheem-claude-kits",
+  "license": "MIT",
+  "keywords": ["hooks", "security", "secrets", "guardrails", "pretooluse"],
+  "network": {
+    "hosts": []
+  },
+  "icon": "./.claude-plugin/icon.png"
+}

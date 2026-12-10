@@ -13,6 +13,12 @@
       "source": "./plugins/ledger",
       "description": "Checkpoints every session to a ledger file and hands the next session a HANDOFF.md, so work survives compaction, crashes and fresh chats.",
       "category": "productivity"
+    },
+    {
+      "name": "guard",
+      "source": "./plugins/guard",
+      "description": "Blocks rm -rf on root or home, force pushes, reset --hard, curl piped to a shell, sudo, and reads of .env files, SSH keys and .pem files before Claude runs them.",
+      "category": "security"
     }
   ]
 }
