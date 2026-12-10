@@ -19,6 +19,12 @@
       "source": "./plugins/guard",
       "description": "Blocks rm -rf on root or home, force pushes, reset --hard, curl piped to a shell, sudo, and reads of .env files, SSH keys and .pem files before Claude runs them.",
       "category": "security"
+    },
+    {
+      "name": "crew",
+      "source": "./plugins/crew",
+      "description": "Eight named subagents, each limited to the tools and files its job needs, with a model sized to the role and a required handoff at the end of every run.",
+      "category": "development"
     }
   ]
 }

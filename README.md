@@ -10,8 +10,9 @@ claude plugin marketplace add Ebraheem-03/ebraheem-claude-kits
 | --- | --- | --- |
 | [Ledger](plugins/ledger) | Checkpoints every turn, subagent and compaction to a ledger file, and hands the next session a `HANDOFF.md` | `claude plugin install ledger@ebraheem-claude-kits` |
 | [Guard](plugins/guard) | Stops destructive commands (rm -rf on home, force push, reset --hard, curl piped to a shell, sudo) and reads of secret files before they run | `claude plugin install guard@ebraheem-claude-kits` |
+| [Crew](plugins/crew) | Eight named subagents (scout to scribe), each limited to the tools and files its job needs, and none of them can stop without a written handoff | `claude plugin install crew@ebraheem-claude-kits` |
 
-Planned next: Crew, Foundry and an SDLC loop with approval steps.
+Planned next: Foundry and an SDLC loop with approval steps.
 
 ## How it's checked
 

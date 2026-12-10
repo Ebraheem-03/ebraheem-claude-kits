@@ -1,0 +1,18 @@
+{
+  "name": "crew",
+  "displayName": "Crew",
+  "version": "0.1.0",
+  "description": "Eight named subagents (scout, planner, researcher, builder, tester, reviewer, security, scribe), each with only the tools its job needs and a model sized to the role. Every agent must end its run with a structured handoff, which the next agent gets at start.",
+  "author": {
+    "name": "Ebraheem Gillani",
+    "url": "https://github.com/Ebraheem-03"
+  },
+  "homepage": "https://github.com/Ebraheem-03/ebraheem-claude-kits/tree/main/plugins/crew",
+  "repository": "https://github.com/Ebraheem-03/ebraheem-claude-kits",
+  "license": "MIT",
+  "keywords": ["subagents", "agents", "least-privilege", "handoff", "hooks"],
+  "network": {
+    "hosts": []
+  },
+  "icon": "./.claude-plugin/icon.png"
+}
