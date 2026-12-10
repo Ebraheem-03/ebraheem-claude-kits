@@ -1,0 +1,294 @@
+#!/usr/bin/env bash
+# Foundry: scaffold a Claude Code setup for a repo, or audit one.
+#   foundry types
+#   foundry init <type> [dir] [--dry-run]
+#   foundry audit [dir] [--json]
+# Needs bash (3.2 or later), jq and awk. Never overwrites a file that exists.
+# No set -u: bash 3.2 (macOS) treats empty arrays as unset.
+# Backticks and $VAR in single quotes below are literal Markdown and patterns.
+# shellcheck disable=SC2016
+
+root="$(cd "$(dirname "$0")/.." && pwd)"
+tpl="$root/templates"
+types="generic rag-service mcp-server pr-agent web-app"
+
+die() { echo "foundry: $1" >&2; exit "${2:-1}"; }
+command -v jq >/dev/null 2>&1 || die "jq is required (macOS 15+ has it; otherwise brew install jq)"
+
+usage() {
+  cat <<'EOF'
+Usage:
+  foundry types                          list project types
+  foundry init <type> [dir] [--dry-run]  add a Claude Code setup; existing files are kept
+  foundry audit [dir] [--json]           score a repo's Claude Code setup out of 100
+EOF
+}
+
+is_type() { case " $types " in *" $1 "*) return 0 ;; esac; return 1; }
+
+# ---------- detect commands ----------
+detect_commands() { # dir -> markdown bullet lines
+  local d=$1 pm run found=0
+  if [ -f "$d/package.json" ] && jq -e . "$d/package.json" >/dev/null 2>&1; then
+    pm=npm
+    [ -f "$d/pnpm-lock.yaml" ] && pm=pnpm
+    [ -f "$d/yarn.lock" ] && pm=yarn
+    { [ -f "$d/bun.lockb" ] || [ -f "$d/bun.lock" ]; } && pm=bun
+    run="$pm run"; [ "$pm" = yarn ] && run=yarn
+    for s in dev build test lint typecheck; do
+      if jq -e --arg s "$s" '.scripts[$s] // empty' "$d/package.json" >/dev/null 2>&1; then
+        if [ "$s" = test ]; then printf -- '- Test: `%s test`\n' "$pm"; else printf -- '- %s: `%s %s`\n' "$(cap "$s")" "$run" "$s"; fi
+        [ "$s" = test ] && found=1
+      fi
+    done
+  fi
+  if [ -f "$d/pyproject.toml" ] || [ -f "$d/requirements.txt" ] || [ -f "$d/setup.py" ]; then
+    run=""; [ -f "$d/uv.lock" ] && run="uv run "
+    printf -- '- Test: `%spytest`\n' "$run"; found=1
+    if grep -qs 'ruff' "$d/pyproject.toml"; then printf -- '- Lint: `%sruff check .`\n' "$run"; fi
+  fi
+  if [ -f "$d/go.mod" ]; then
+    printf -- '- Build: `go build ./...`\n- Test: `go test ./...`\n- Lint: `go vet ./...`\n'; found=1
+  fi
+  if [ -f "$d/Cargo.toml" ]; then
+    printf -- '- Build: `cargo build`\n- Test: `cargo test`\n- Lint: `cargo clippy`\n'; found=1
+  fi
+  if [ $found = 0 ] && [ -f "$d/Makefile" ] && grep -qE '^test:' "$d/Makefile"; then
+    printf -- '- Test: `make test`\n'; found=1
+  fi
+  if [ $found = 0 ]; then
+    printf -- '- Test: TODO(foundry): the command that runs the tests\n'
+  fi
+}
+cap() { printf '%s' "$1" | awk '{ print toupper(substr($0, 1, 1)) substr($0, 2) }'; }
+
+# ---------- init ----------
+merge_settings() { # base type -> merged json, keeps order, drops duplicates
+  jq -s '
+    def merge(a; b): reduce ((a // []) + (b // []))[] as $x ([]; if any(.[]; . == $x) then . else . + [$x] end);
+    .[0] as $b | .[1] as $t | $b
+    | .permissions.allow = merge($b.permissions.allow; $t.permissions.allow)
+    | .permissions.deny = merge($b.permissions.deny; $t.permissions.deny)
+  ' "$1" "$2"
+}
+
+render_claude_md() { # name label commands-file section-file
+  awk -v name="$1" -v label="$2" -v cmds="$3" -v sect="$4" '
+    function esc(s) { gsub(/[\\&]/, "\\\\&", s); return s }
+    function cat(f,   l, n) { n = 0; while ((getline l < f) > 0) { print l; n++ } close(f); return n }
+    $0 == "{{COMMANDS}}" { cat(cmds); next }
+    $0 == "{{TYPE_SECTION}}" { if (cat(sect) == 0) skip = 1; next }
+    skip && $0 == "" { skip = 0; next }
+    { skip = 0; gsub(/\{\{NAME\}\}/, esc(name)); gsub(/\{\{LABEL\}\}/, esc(label)); print }
+  ' "$tpl/base/CLAUDE.md"
+}
+
+cmd_init() {
+  local type="" dir="" dry=0 a
+  for a in "$@"; do
+    case "$a" in
+      --dry-run) dry=1 ;;
+      -h|--help) usage; exit 0 ;;
+      -*) die "unknown option $a" 2 ;;
+      *) if [ -z "$type" ]; then type=$a; elif [ -z "$dir" ]; then dir=$a; else die "too many arguments" 2; fi ;;
+    esac
+  done
+  [ -n "$type" ] || { usage >&2; exit 2; }
+  is_type "$type" || die "unknown type '$type'. Types: $types" 2
+  [ -n "$dir" ] || dir=.
+  [ -d "$dir" ] || die "no such directory: $dir" 2
+  dir=$(cd "$dir" && pwd)
+
+  local name label created=0 kept=0 rel
+  stage=$(mktemp -d) || die "cannot create a temp directory"
+  trap 'rm -rf "$stage"' EXIT
+  name=$(basename "$dir" | tr -c 'A-Za-z0-9._\n -' '-')
+  label=$(head -n 1 "$tpl/$type/label")
+
+  detect_commands "$dir" > "$stage/.commands"
+  mkdir -p "$stage/out/.claude"
+  render_claude_md "$name" "$label" "$stage/.commands" "$tpl/$type/section.md" > "$stage/out/CLAUDE.md"
+  merge_settings "$tpl/base/settings.json" "$tpl/$type/settings.json" > "$stage/out/.claude/settings.json" ||
+    die "could not merge settings templates"
+  (cd "$tpl/base/files" && tar -cf - .) | (cd "$stage/out" && tar -xf -)
+  if [ -d "$tpl/$type/files" ]; then (cd "$tpl/$type/files" && tar -cf - .) | (cd "$stage/out" && tar -xf -); fi
+
+  # A CLAUDE.md in .claude/ counts as the project's CLAUDE.md.
+  [ -f "$dir/.claude/CLAUDE.md" ] && rm -f "$stage/out/CLAUDE.md" && echo "kept     .claude/CLAUDE.md (instead of a new CLAUDE.md)" && kept=$((kept + 1))
+
+  [ $dry = 1 ] && echo "Dry run: nothing is written."
+  while IFS= read -r rel; do
+    rel=${rel#./}
+    if [ -e "$dir/$rel" ] || [ -L "$dir/$rel" ]; then
+      echo "kept     $rel"; kept=$((kept + 1))
+    elif [ $dry = 1 ]; then
+      echo "create   $rel"; created=$((created + 1))
+    else
+      if ! { mkdir -p "$(dirname "$dir/$rel")" && cp "$stage/out/$rel" "$dir/$rel"; }; then die "could not write $rel"; fi
+      echo "created  $rel"; created=$((created + 1))
+    fi
+  done <<EOF
+$(cd "$stage/out" && find . -type f | LC_ALL=C sort)
+EOF
+
+  if [ -f "$dir/.gitignore" ] && ! grep -qxF '.claude/settings.local.json' "$dir/.gitignore"; then
+    echo "note     add .claude/settings.local.json to .gitignore so personal settings stay out of git"
+  fi
+  if grep -qs 'TODO(foundry)' "$dir/CLAUDE.md" || { [ $dry = 1 ] && grep -qs 'TODO(foundry)' "$stage/out/CLAUDE.md"; }; then
+    echo "note     fill in the TODO(foundry) lines in CLAUDE.md"
+  fi
+  if [ $dry = 1 ]; then echo "foundry: would create $created, keep $kept"; else echo "foundry: created $created, kept $kept"; fi
+}
+
+# ---------- audit ----------
+fm() { # file key -> value from the first front-matter block
+  awk -v k="$2" 'NR == 1 { if ($0 != "---") exit; next } $0 == "---" { exit }
+    index($0, k ":") == 1 { v = substr($0, length(k) + 2); sub(/^[ \t]+/, "", v); print v; exit }' "$1"
+}
+
+cmd_audit() {
+  local dir="" json=0 a
+  for a in "$@"; do
+    case "$a" in
+      --json) json=1 ;;
+      -h|--help) usage; exit 0 ;;
+      -*) die "unknown option $a" 2 ;;
+      *) [ -z "$dir" ] || die "too many arguments" 2; dir=$a ;;
+    esac
+  done
+  [ -n "$dir" ] || dir=.
+  [ -d "$dir" ] || die "no such directory: $dir" 2
+  dir=$(cd "$dir" && pwd)
+
+  out=$(mktemp) || die "cannot create a temp file"
+  trap 'rm -f "$out"' EXIT
+  add() { printf '%s\t%s\t%s\t%s\n' "$1" "$2" "$3" "$4" >> "$out"; } # id status message fix
+
+  local md="" settings="$dir/.claude/settings.json" git=0 n bad f p
+  [ -f "$dir/CLAUDE.md" ] && md="$dir/CLAUDE.md"
+  [ -z "$md" ] && [ -f "$dir/.claude/CLAUDE.md" ] && md="$dir/.claude/CLAUDE.md"
+  git -C "$dir" rev-parse --is-inside-work-tree >/dev/null 2>&1 && git=1
+
+  # 1-4: CLAUDE.md
+  if [ -n "$md" ]; then
+    add claude-md pass "${md#"$dir"/} found" ""
+    n=$(wc -l < "$md" | tr -d ' ')
+    if [ "$n" -le 300 ]; then add claude-md-size pass "CLAUDE.md is $n lines" ""
+    else add claude-md-size warn "CLAUDE.md is $n lines" "Keep it under 300 lines; move detail into skills or linked docs, since it loads into every session."; fi
+    if grep -Eiq '`[^`]*(test|pytest|jest|vitest|spec)[^`]*`' "$md"; then add claude-md-commands pass "CLAUDE.md names a test command" ""
+    else add claude-md-commands warn "CLAUDE.md names no test command" "Add the exact command that runs the tests, in backticks, so Claude can check its own work."; fi
+    n=$(grep -c 'TODO(foundry)' "$md")
+    if [ "$n" -eq 0 ]; then add claude-md-todo pass "no TODO(foundry) lines left" ""
+    else add claude-md-todo warn "$n TODO(foundry) line(s) left in CLAUDE.md" "Replace them with real details about this project."; fi
+  else
+    add claude-md fail "no CLAUDE.md" "Run foundry init <type>, or write a CLAUDE.md with the project's purpose, commands and rules."
+    add claude-md-size fail "no CLAUDE.md to check" "Add a CLAUDE.md first."
+    add claude-md-commands fail "no CLAUDE.md, so no test command" "Add a CLAUDE.md with the test command."
+    add claude-md-todo fail "no CLAUDE.md to check" "Add a CLAUDE.md first."
+  fi
+
+  # 5-7: settings
+  if [ ! -f "$settings" ]; then
+    add settings warn "no .claude/settings.json" "Add shared permissions in .claude/settings.json (foundry init writes a starting set)."
+    add settings-secrets warn "skipped: no settings file" "Deny reads of .env files in .claude/settings.json."
+    add settings-broad pass "no settings file, so nothing is allowed broadly" ""
+  elif ! jq -e 'type == "object"' "$settings" >/dev/null 2>&1; then
+    add settings fail ".claude/settings.json is not valid JSON" "Fix the JSON; Claude Code ignores a settings file it cannot parse."
+    add settings-secrets warn "skipped: settings not readable" "Fix the JSON first."
+    add settings-broad warn "skipped: settings not readable" "Fix the JSON first."
+  else
+    add settings pass ".claude/settings.json is valid" ""
+    if jq -e '[.permissions.deny[]? | strings | select(test("^Read\\(.*\\.env"))] | length > 0' "$settings" >/dev/null 2>&1; then
+      add settings-secrets pass "reads of .env files are denied" ""
+    else
+      add settings-secrets warn "nothing denies reading .env files" "Add \"Read(./.env)\" and \"Read(./.env.*)\" to permissions.deny."
+    fi
+    bad=$(jq -r '[(.permissions.allow[]? | strings | select(. == "Bash" or . == "Bash(*)" or . == "Bash(**)" or test("^Bash\\(\\*")))] + (if .permissions.defaultMode == "bypassPermissions" then ["defaultMode bypassPermissions"] else [] end) | join(", ")' "$settings" 2>/dev/null)
+    if [ -z "$bad" ]; then add settings-broad pass "no blanket shell permission" ""
+    else add settings-broad fail "allows every command: $bad" "Replace it with the specific commands this repo needs, such as \"Bash(npm test)\"."; fi
+  fi
+
+  # 8: local settings ignored
+  if [ $git = 1 ]; then
+    if git -C "$dir" check-ignore -q .claude/settings.local.json 2>/dev/null; then add local-ignored pass ".claude/settings.local.json is gitignored" ""
+    else add local-ignored warn ".claude/settings.local.json is not gitignored" "Add .claude/settings.local.json to .gitignore; it holds personal settings."; fi
+  elif grep -qsxF '.claude/settings.local.json' "$dir/.gitignore"; then add local-ignored pass ".claude/settings.local.json is in .gitignore" ""
+  else add local-ignored warn ".claude/settings.local.json is not in .gitignore" "Add .claude/settings.local.json to .gitignore; it holds personal settings."; fi
+
+  # 9: secrets tracked by git
+  if [ $git = 1 ]; then
+    bad=$(git -C "$dir" ls-files | awk -F/ '{ b = $NF } b == ".env" || (b ~ /^\.env\./ && b !~ /\.(example|sample|template|dist|defaults)$/) || b ~ /\.pem$/ || b ~ /^id_(rsa|ed25519|ecdsa|dsa)$/' | head -n 5 | tr '\n' ' ')
+    if [ -z "$bad" ]; then add secrets-tracked pass "no .env, .pem or key files tracked by git" ""
+    else add secrets-tracked fail "secret files tracked by git: $bad" "Remove them from git (git rm --cached), rotate the secrets, and add them to .gitignore."; fi
+  else
+    add secrets-tracked pass "not a git repo, nothing tracked" ""
+  fi
+
+  # 10: hook scripts exist
+  bad=""
+  if [ -f "$settings" ] && jq -e . "$settings" >/dev/null 2>&1; then
+    while IFS= read -r p; do
+      [ -n "$p" ] || continue
+      f=$(printf '%s' "$p" | sed -e 's/"//g' -e 's/^\$CLAUDE_PROJECT_DIR\///' -e 's/^\${CLAUDE_PROJECT_DIR}\///' -e 's/^\.\///')
+      [ -e "$dir/$f" ] || bad="$bad $f"
+    done <<EOF
+$(jq -r '.hooks // {} | .. | objects | (.command // empty), (.args // [] | .[]) | strings' "$settings" | tr ' ' '\n' | grep -E '(CLAUDE_PROJECT_DIR|^"?\./)' | grep '\.claude/')
+EOF
+  fi
+  if [ -z "$bad" ]; then add hook-scripts pass "every project hook script exists" ""
+  else add hook-scripts fail "hook scripts missing:$bad" "Add the scripts or remove the hooks that call them."; fi
+
+  # 11: agents
+  bad="" n=0 p=""
+  for f in "$dir"/.claude/agents/*.md; do
+    [ -f "$f" ] || continue
+    n=$((n + 1))
+    if [ -z "$(fm "$f" name)" ] || [ -z "$(fm "$f" description)" ]; then bad="$bad ${f##*/}"
+    elif [ -z "$(fm "$f" tools)" ]; then p="$p ${f##*/}"; fi
+  done
+  if [ -n "$bad" ]; then add agents fail "agents missing name or description:$bad" "Give every agent a name and a description that says when to use it."
+  elif [ -n "$p" ]; then add agents warn "agents with no tools list (they get every tool):$p" "List only the tools each agent needs in its tools field."
+  else add agents pass "$n agent(s), each with a name, description and tools list" ""; fi
+
+  # 12: skills
+  bad="" n=0
+  for f in "$dir"/.claude/skills/*/SKILL.md; do
+    [ -f "$f" ] || continue
+    n=$((n + 1))
+    [ -n "$(fm "$f" description)" ] || { p=${f%/SKILL.md}; bad="$bad ${p##*/}"; }
+  done
+  if [ -z "$bad" ]; then add skills pass "$n skill(s), each with a description" ""
+  else add skills warn "skills with no description:$bad" "Add a description that says when to use the skill; Claude picks skills by it."; fi
+
+  # 13: .mcp.json
+  if [ ! -f "$dir/.mcp.json" ]; then add mcp-config pass "no .mcp.json" ""
+  elif ! jq -e 'type == "object"' "$dir/.mcp.json" >/dev/null 2>&1; then add mcp-config fail ".mcp.json is not valid JSON" "Fix the JSON."
+  elif grep -Eq '(sk-[A-Za-z0-9_-]{16,}|ghp_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,}|xox[abp]-[A-Za-z0-9-]{10,}|AKIA[0-9A-Z]{16}|Bearer [A-Za-z0-9._-]{20,})' "$dir/.mcp.json"; then
+    add mcp-config fail ".mcp.json contains what looks like a literal secret" "Use \${VAR} references in .mcp.json and keep the values in your environment."
+  else add mcp-config pass ".mcp.json is valid and has no literal secrets" ""; fi
+
+  local total pts score fails
+  total=$(wc -l < "$out" | tr -d ' ')
+  pts=$(awk -F '\t' '$2 == "pass" { p += 2 } $2 == "warn" { p += 1 } END { print p + 0 }' "$out")
+  score=$((pts * 100 / (total * 2)))
+  fails=$(awk -F '\t' '$2 == "fail"' "$out" | wc -l | tr -d ' ')
+
+  if [ $json = 1 ]; then
+    jq -Rn --arg dir "$dir" --argjson score "$score" '
+      [inputs | split("\t") | {id: .[0], status: .[1], message: .[2], fix: .[3]}] as $c
+      | {dir: $dir, score: $score, checks: $c}' < "$out"
+  else
+    echo "Foundry audit of $dir: $score/100"
+    awk -F '\t' '{ printf "  %-4s  %-18s %s\n", toupper($2), $1, $3; if ($4 != "") printf "        %-18s fix: %s\n", "", $4 }' "$out"
+  fi
+  [ "$fails" -eq 0 ]
+}
+
+case "${1:-}" in
+  types) for t in $types; do printf '%-12s %s\n' "$t" "$(head -n 1 "$tpl/$t/label")"; done ;;
+  init) shift; cmd_init "$@" ;;
+  audit) shift; cmd_audit "$@" ;;
+  -h|--help|help) usage ;;
+  "") usage >&2; exit 2 ;;
+  *) usage >&2; exit 2 ;;
+esac

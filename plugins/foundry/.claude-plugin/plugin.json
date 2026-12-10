@@ -1,0 +1,18 @@
+{
+  "name": "foundry",
+  "displayName": "Foundry",
+  "version": "0.1.0",
+  "description": "Scaffolds a Claude Code setup (CLAUDE.md with detected commands, shared permissions, agents and skills) for five project types: generic, RAG service, MCP server, PR agent and web app. Audits any repo's setup out of 100. Never overwrites existing files.",
+  "author": {
+    "name": "Ebraheem Gillani",
+    "url": "https://github.com/Ebraheem-03"
+  },
+  "homepage": "https://github.com/Ebraheem-03/ebraheem-claude-kits/tree/main/plugins/foundry",
+  "repository": "https://github.com/Ebraheem-03/ebraheem-claude-kits",
+  "license": "MIT",
+  "keywords": ["scaffold", "claude-md", "settings", "audit", "templates"],
+  "network": {
+    "hosts": []
+  },
+  "icon": "./.claude-plugin/icon.png"
+}

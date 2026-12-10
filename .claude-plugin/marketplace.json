@@ -25,6 +25,12 @@
       "source": "./plugins/crew",
       "description": "Eight named subagents, each limited to the tools and files its job needs, with a model sized to the role and a required handoff at the end of every run.",
       "category": "development"
+    },
+    {
+      "name": "foundry",
+      "source": "./plugins/foundry",
+      "description": "Scaffolds a Claude Code setup for five project types (generic, RAG service, MCP server, PR agent, web app) and audits any repo's setup out of 100. Never overwrites existing files.",
+      "category": "development"
     }
   ]
 }
